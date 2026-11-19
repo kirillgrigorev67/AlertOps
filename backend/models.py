@@ -164,3 +164,41 @@ class UserUpdate(BaseModel):
     active: Optional[bool] = None
     password: Optional[str] = None  # for password reset
     folders: Optional[List[str]] = None  # for folder access assignment
+
+
+class RuleStats(BaseModel):
+    total_rules: int
+    rules_by_severity: Dict[str, int]
+    rules_by_folder: Dict[str, int]
+    silenced_rules: int
+    active_alerts_count: int
+
+
+class RuleHealthPoint(BaseModel):
+    timestamp: str  # ISO
+    status: str  # firing or resolved
+
+
+class RuleHealthDetail(BaseModel):
+    rule_id: str
+    rule_name: str
+    folder: Optional[str] = None
+    severity: str
+    last_fired: Optional[str] = None
+    fire_count_7d: int
+    avg_duration_minutes: float
+    current_status: Optional[str] = None  # firing, resolved, or None
+    health_score: int
+    fire_history: List[RuleHealthPoint] = Field(default_factory=list)
+
+
+class RuleHealthItem(BaseModel):
+    rule_id: str
+    rule_name: str
+    folder: Optional[str] = None
+    severity: str
+    last_fired: Optional[str] = None
+    fire_count_7d: int
+    avg_duration_minutes: float
+    current_status: Optional[str] = None
+    health_score: int

@@ -2,7 +2,7 @@ import asyncio
 import os
 import uuid
 from contextlib import asynccontextmanager
-from datetime import datetime, timezone
+from datetime import datetime, timezone, timedelta
 from typing import Any, Dict, List, Optional
 
 import httpx
@@ -25,6 +25,9 @@ from models import (
     Panel,
     QueryRangeRequest,
     QueryRangeResponse,
+    RuleHealthDetail,
+    RuleHealthItem,
+    RuleStats,
     TokenResponse,
     User,
     UserCreate,
@@ -1384,6 +1387,252 @@ async def update_rule(rule_id: str, rule: AlertRule, request: Request = None):
         await rule_generator.reload_prometheus()
     
     return rule
+
+
+# Rule Health Dashboard
+@api_router.get("/rules/stats", response_model=RuleStats)
+async def get_rules_stats(request: Request = None):
+    """Return aggregated statistics across all alert rules."""
+    auth_module.require_auth(request)
+    
+    rules = storage.list("rules")
+    active_alerts = storage.list("alerts/active")
+    history = storage.list("alerts/history")
+    
+    from datetime import datetime, timezone, timedelta
+    
+    now = datetime.now(timezone.utc)
+    seven_days_ago = now - timedelta(days=7)
+    
+    # Count by severity
+    by_severity: Dict[str, int] = {}
+    for r in rules:
+        sev = r.get("severity", "warning")
+        by_severity[sev] = by_severity.get(sev, 0) + 1
+    
+    # Count by folder
+    by_folder: Dict[str, int] = {}
+    for r in rules:
+        folder = r.get("folder") or "Uncategorized"
+        by_folder[folder] = by_folder.get(folder, 0) + 1
+    
+    # Silenced rules (silenced_until is not null and still in the future)
+    silenced_count = 0
+    for r in rules:
+        silenced_until = r.get("silenced_until")
+        if silenced_until:
+            try:
+                su = datetime.fromisoformat(silenced_until.replace("Z", "+00:00"))
+                if su > now:
+                    silenced_count += 1
+            except (ValueError, TypeError):
+                pass
+    
+    return RuleStats(
+        total_rules=len(rules),
+        rules_by_severity=by_severity,
+        rules_by_folder=by_folder,
+        silenced_rules=silenced_count,
+        active_alerts_count=len(active_alerts),
+    )
+
+
+def _parse_duration(duration_str: str) -> float:
+    """Parse duration string like '5m', '2h', '1d' to minutes."""
+    if not duration_str:
+        return 0
+    duration_str = duration_str.strip().lower()
+    total_minutes = 0
+    i = 0
+    num_str = ""
+    while i < len(duration_str) and (duration_str[i].isdigit() or duration_str[i] == '.'):
+        num_str += duration_str[i]
+        i += 1
+    if num_str:
+        num = float(num_str)
+        unit = duration_str[i:].strip()
+        if unit.startswith('s'):
+            total_minutes = num / 60
+        elif unit.startswith('m'):
+            total_minutes = num
+        elif unit.startswith('h'):
+            total_minutes = num * 60
+        elif unit.startswith('d'):
+            total_minutes = num * 1440
+        else:
+            total_minutes = num
+    return total_minutes
+
+
+def _calculate_rule_health(rule: Dict, active_alerts: List[Dict], history: List[Dict], now: datetime) -> Dict:
+    """Calculate health score and metrics for a single rule."""
+    rule_id = rule.get("id", "")
+    rule_name = rule.get("name", "")
+    severity = rule.get("severity", "warning")
+    folder = rule.get("folder")
+    created_at_str = rule.get("created_at", "")
+    silenced_until = rule.get("silenced_until")
+    
+    # Check if currently silenced
+    is_silenced = False
+    if silenced_until:
+        try:
+            su = datetime.fromisoformat(silenced_until.replace("Z", "+00:00"))
+            is_silenced = su > now
+        except (ValueError, TypeError):
+            pass
+    
+    # Find matching active alerts (match by alertname)
+    current_status = None
+    for a in active_alerts:
+        if a.get("alertname") == rule_name and a.get("status") == "firing":
+            current_status = "firing"
+            break
+    
+    # Find matching history entries (match by alertname)
+    matching_history = [h for h in history if h.get("alertname") == rule_name]
+    
+    # Calculate fire count in last 7 days
+    seven_days_ago = now - timedelta(days=7)
+    fires_7d = []
+    for h in matching_history:
+        starts_at = h.get("starts_at")
+        if starts_at:
+            try:
+                ts = datetime.fromisoformat(starts_at.replace("Z", "+00:00"))
+                if ts >= seven_days_ago:
+                    fires_7d.append(h)
+            except (ValueError, TypeError):
+                pass
+    
+    fire_count_7d = len(fires_7d)
+    
+    # Calculate average duration from history
+    durations = []
+    for h in matching_history:
+        starts_at = h.get("starts_at")
+        ends_at = h.get("ends_at")
+        if starts_at and ends_at:
+            try:
+                start_ts = datetime.fromisoformat(starts_at.replace("Z", "+00:00"))
+                end_ts = datetime.fromisoformat(ends_at.replace("Z", "+00:00"))
+                dur_minutes = (end_ts - start_ts).total_seconds() / 60
+                if dur_minutes > 0:
+                    durations.append(dur_minutes)
+            except (ValueError, TypeError):
+                pass
+    
+    avg_duration = sum(durations) / len(durations) if durations else 0
+    
+    # Last fired time
+    last_fired = None
+    if matching_history:
+        sorted_hist = sorted(matching_history, key=lambda x: x.get("starts_at", ""), reverse=True)
+        last_fired = sorted_hist[0].get("starts_at")
+    
+    # Calculate health score
+    score = 100
+    
+    # Fire frequency penalties
+    if fire_count_7d > 50:
+        score -= 30
+    elif fire_count_7d > 20:
+        score -= 15
+    
+    # Duration penalties
+    if avg_duration > 240:
+        score -= 20
+    elif avg_duration > 60:
+        score -= 10
+    
+    # Silenced penalty
+    if is_silenced:
+        score -= 5
+    
+    # Dead rule penalty
+    if fire_count_7d == 0 and created_at_str:
+        try:
+            created = datetime.fromisoformat(created_at_str.replace("Z", "+00:00"))
+            if (now - created).days > 30:
+                score -= 20
+        except (ValueError, TypeError):
+            pass
+    
+    score = max(0, score)
+    
+    # Build fire history for chart (last 30 days of fire events)
+    thirty_days_ago = now - timedelta(days=30)
+    fire_history = []
+    for h in matching_history:
+        starts_at = h.get("starts_at")
+        if starts_at:
+            try:
+                ts = datetime.fromisoformat(starts_at.replace("Z", "+00:00"))
+                if ts >= thirty_days_ago:
+                    fire_history.append({
+                        "timestamp": starts_at,
+                        "status": h.get("status", "resolved"),
+                    })
+            except (ValueError, TypeError):
+                pass
+    
+    fire_history.sort(key=lambda x: x["timestamp"])
+    
+    return {
+        "rule_id": rule_id,
+        "rule_name": rule_name,
+        "folder": folder,
+        "severity": severity,
+        "last_fired": last_fired,
+        "fire_count_7d": fire_count_7d,
+        "avg_duration_minutes": round(avg_duration, 1),
+        "current_status": current_status,
+        "health_score": score,
+        "fire_history": fire_history,
+    }
+
+
+@api_router.get("/rules/health/list")
+async def get_rules_health_list(request: Request = None):
+    """Return all rules with their health scores, sorted worst first."""
+    auth_module.require_auth(request)
+    
+    rules = storage.list("rules")
+    active_alerts = storage.list("alerts/active")
+    history = storage.list("alerts/history")
+    
+    from datetime import datetime, timezone
+    
+    now = datetime.now(timezone.utc)
+    
+    results = []
+    for rule in rules:
+        health = _calculate_rule_health(rule, active_alerts, history, now)
+        results.append(RuleHealthItem(**health))
+    
+    # Sort by health_score ASC (worst first)
+    results.sort(key=lambda x: x.health_score)
+    
+    return results
+
+
+@api_router.get("/rules/{rule_id}/health")
+async def get_rule_health(rule_id: str, request: Request = None):
+    """Return health score and details for a specific rule."""
+    auth_module.require_auth(request)
+    
+    rule = storage.get("rules", rule_id)
+    if not rule:
+        raise HTTPException(status_code=404, detail="Rule not found")
+    
+    active_alerts = storage.list("alerts/active")
+    history = storage.list("alerts/history")
+    
+    from datetime import datetime, timezone
+    now = datetime.now(timezone.utc)
+    
+    health = _calculate_rule_health(rule, active_alerts, history, now)
+    return health
 
 
 # AI Alert Generation

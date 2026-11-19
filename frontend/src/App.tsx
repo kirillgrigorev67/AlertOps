@@ -12,6 +12,7 @@ import Users from './pages/Users'
 import Login from './pages/Login'
 import StatusPage from './pages/StatusPage'
 import FeedbackStats from './pages/FeedbackStats'
+import RuleHealth from './pages/RuleHealth'
 
 function App() {
   const { isAuthenticated, isAdmin } = useAuth()
@@ -40,6 +41,7 @@ function App() {
         <Route path="/channels" element={isAdmin ? <NotificationChannels /> : <Navigate to="/" replace />} />
         <Route path="/users" element={isAdmin ? <Users /> : <Navigate to="/" replace />} />
         <Route path="/feedback" element={isAdmin ? <FeedbackStats /> : <Navigate to="/" replace />} />
+        <Route path="/rules/health" element={isAdmin ? <RuleHealth /> : <Navigate to="/" replace />} />
       </Routes>
     </Layout>
   )

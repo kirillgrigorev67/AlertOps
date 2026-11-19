@@ -13,7 +13,8 @@ import {
   LogOut,
   User as UserIcon,
   Monitor,
-  BarChart3
+  BarChart3,
+  Activity
 } from 'lucide-react'
 import ServiceStatus from './ServiceStatus'
 import { useTheme } from './ThemeContext'
@@ -149,6 +150,10 @@ export default function Layout({ children }: LayoutProps) {
               <NavLink to="/feedback" className={({ isActive }) => `nav-item ${isActive ? 'active' : ''}`}>
                 <BarChart3 size={20} />
                 Feedback
+              </NavLink>
+              <NavLink to="/rules/health" className={({ isActive }) => `nav-item ${isActive ? 'active' : ''}`}>
+                <Activity size={20} />
+                Rule Health
               </NavLink>
             </>
           )}

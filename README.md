@@ -114,6 +114,36 @@ Admin-only dashboard showing aggregated feedback on AI-generated diagnoses. Disp
 
 ![Feedback Stats](assets/screenshots/feedback-stats.png)
 
+---
+
+### Rule Health Dashboard
+Admin-only page that shows a computed health score (0–100) for every alert rule, ranked worst-first. Helps identify noisy rules, dead rules, and long-running incidents at a glance.
+
+**Features:**
+- **Health score per rule**: computed from fire frequency (7d), average incident duration, silence status, and rule staleness
+- **Aggregated stats**: overview of total rules, rules by severity/folder, silenced count, active alerts count
+- **Sortable/filterable table**: all rules with health scores, default sorted worst-first; filter by severity or folder
+- **Color-coded badges**: green (80–100 healthy), yellow (50–79 needs attention), red (0–49 critical)
+- **Fires-over-time chart**: clicking a row opens a detail view with a timeline of fire events over the last 30 days
+
+**Health score formula:**
+
+```
+score = 100
+
+Penalties:
+- fire_count_7d > 50:              score -= 30   (too noisy)
+- fire_count_7d > 20:              score -= 15
+- avg_duration_minutes > 240:      score -= 20   (long incidents)
+- avg_duration_minutes > 60:       score -= 10
+- silenced:                        score -= 5
+- never fired AND created > 30d:   score -= 20   (dead rule)
+
+Final: max(0, score)
+```
+
+All metrics are calculated in real-time from the alerts history and active alerts storage — nothing is cached.
+
 ## Architecture
 
 ```
@@ -150,6 +180,7 @@ Admin-only dashboard showing aggregated feedback on AI-generated diagnoses. Disp
 - **AI alert generation** — create rules from Grafana panels with LLM suggestions
 - **AI diagnosis** — automatic log correlation and root cause analysis
 - **Feedback on AI diagnoses** — 👍/👎 buttons on every diagnosis to collect usefulness data, with aggregated stats page
+- **Rule health dashboard** — computed 0–100 health score per rule to surface noisy, dead, and long-running rules
 - **Active alert counter** — red badge on the sidebar shows the number of active alerts at a glance
 - **Dark theme UI** — modern, minimal design inspired by Grafana/Linear
 
@@ -479,6 +510,14 @@ The backend exposes a REST API at `http://localhost:8000/api/`. All endpoints re
 |--------|----------|-------------|
 | `POST` | `/api/rules/{id}/silence?duration_minutes=60` | Silence a single rule for N minutes. Use `duration_minutes=-1` for indefinite silence |
 | `POST` | `/api/rules/{id}/unsilence` | Remove silence from a single rule |
+
+### Rule Health Dashboard (admin only)
+
+| Method | Endpoint | Description |
+|--------|----------|-------------|
+| `GET` | `/api/rules/stats` | Aggregated statistics across all rules: `{total_rules, rules_by_severity, rules_by_folder, silenced_rules, active_alerts_count}` |
+| `GET` | `/api/rules/health/list` | All rules with their health scores, sorted worst-first. Returns `{rule_id, rule_name, folder, severity, last_fired, fire_count_7d, avg_duration_minutes, current_status, health_score}` per rule |
+| `GET` | `/api/rules/{id}/health` | Health score and details for a specific rule, including `fire_history` (fire events over the last 30 days for the fires-over-time chart) |
 
 ### AI Alert Generation
 
