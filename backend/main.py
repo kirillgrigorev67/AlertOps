@@ -1,9 +1,10 @@
 import asyncio
 import os
+import time
 import uuid
 from contextlib import asynccontextmanager
 from datetime import datetime, timezone, timedelta
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Optional, Union
 
 import httpx
 from apscheduler.schedulers.asyncio import AsyncIOScheduler
@@ -25,6 +26,9 @@ from models import (
     Panel,
     QueryRangeRequest,
     QueryRangeResponse,
+    TestQueryRequest,
+    TestQueryResponse,
+    TestQueryErrorResponse,
     RuleHealthDetail,
     RuleHealthItem,
     RuleStats,
@@ -2413,6 +2417,105 @@ async def query_range(req: QueryRangeRequest, request: Request = None):
             error=str(e),
             series=[],
         )
+
+
+# Test query cache: (query, query_type) -> (timestamp, response)
+_test_query_cache: Dict[tuple, tuple] = {}
+TEST_QUERY_CACHE_TTL = 10  # seconds
+
+
+@api_router.post("/rules/test-query")
+async def test_query(req: TestQueryRequest, request: Request = None) -> Union[TestQueryResponse, TestQueryErrorResponse]:
+    """
+    Execute an instant query against Prometheus (PromQL) or Loki (LogQL)
+    and return the result count plus up to 10 sample results.
+    Results are cached for 10 seconds to avoid repeated queries during testing.
+    """
+    auth_module.require_admin(request)
+
+    if req.query_type not in ("promql", "logql"):
+        raise HTTPException(status_code=400, detail="query_type must be 'promql' or 'logql'")
+    if not req.query or not req.query.strip():
+        raise HTTPException(status_code=400, detail="Query is required")
+
+    cache_key = (req.query.strip(), req.query_type)
+    cached = _test_query_cache.get(cache_key)
+    if cached and (time.time() - cached[0]) < TEST_QUERY_CACHE_TTL:
+        return cached[1]
+
+    start_time = time.time()
+
+    try:
+        async with httpx.AsyncClient(timeout=settings.query_test_timeout) as client:
+            if req.query_type == "logql":
+                # Loki instant query
+                url = f"{settings.loki_url}/loki/api/v1/query"
+                params = {
+                    "query": req.query,
+                    "time": int(time.time() * 1e9),  # nanoseconds
+                }
+            else:
+                # Prometheus instant query
+                url = f"{settings.prometheus_url}/api/v1/query"
+                params = {
+                    "query": req.query,
+                }
+
+            resp = await client.get(url, params=params)
+            resp.raise_for_status()
+            data = resp.json()
+
+            if data.get("status") != "success":
+                return {
+                    "error": data.get("error", "Query failed"),
+                    "query_type": req.query_type,
+                }
+
+            result = data.get("data", {}).get("result", [])
+            samples = []
+
+            for item in result[:10]:
+                if req.query_type == "logql":
+                    # Loki: entries with labels and log lines
+                    entry = {
+                        "labels": item.get("stream", {}),
+                        "values": [],
+                    }
+                    for v in item.get("values", [])[:10]:
+                        if isinstance(v, list) and len(v) == 2:
+                            entry["values"].append(v[1])
+                    samples.append(entry)
+                else:
+                    # Prometheus: metric labels + instant value
+                    value = item.get("value", [])
+                    samples.append({
+                        "labels": item.get("metric", {}),
+                        "values": [value[1] if len(value) == 2 else None],
+                    })
+
+            response = TestQueryResponse(
+                result_count=len(result),
+                results=samples,
+                query_type=req.query_type,
+                execution_time_ms=int((time.time() - start_time) * 1000),
+            )
+            _test_query_cache[cache_key] = (time.time(), response)
+            return response
+
+    except httpx.ConnectError:
+        target = "Loki" if req.query_type == "logql" else "Prometheus"
+        return {"error": f"Cannot connect to {target}. Is the service running?", "query_type": req.query_type}
+    except httpx.TimeoutException:
+        return {"error": f"Query timed out after {settings.query_test_timeout:.0f}s", "query_type": req.query_type}
+    except httpx.HTTPStatusError as e:
+        detail = ""
+        try:
+            detail = e.response.json().get("error", "")
+        except Exception:
+            pass
+        return {"error": f"HTTP {e.response.status_code}: {detail or e.response.text[:200]}", "query_type": req.query_type}
+    except Exception as e:
+        return {"error": str(e), "query_type": req.query_type}
 
 
 # Cleanup endpoints

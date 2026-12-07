@@ -3,6 +3,7 @@ import { useLocation, useNavigate } from 'react-router-dom'
 import { AlertTriangle, Loader, Check, Wand2, Brain, Folder, FolderPlus, ChevronDown, Search, X } from 'lucide-react'
 import api from '../api/client'
 import { useAuth } from '../components/AuthContext'
+import TestQueryPanel from '../components/TestQueryPanel'
 
 interface AlertVariant {
   name: string
@@ -61,6 +62,8 @@ export default function CreateAlert() {
   const [providers, setProviders] = useState<LLMProvider[]>([])
   const [selectedProvider, setSelectedProvider] = useState<string>('')
   const [providersLoading, setProvidersLoading] = useState(true)
+  const [queryTested, setQueryTested] = useState(false)
+  const [skipTestWarning, setSkipTestWarning] = useState(false)
   useEffect(() => {
     loadProviders()
     loadFolders()
@@ -142,6 +145,12 @@ export default function CreateAlert() {
     // User role must select a folder
     if (user?.role === 'user' && !folder.trim()) {
       setError('Please select a folder')
+      return
+    }
+
+    // Validation gate: require query test before creating (with skip option)
+    if (!queryTested && !skipTestWarning) {
+      setSkipTestWarning(true)
       return
     }
 
@@ -518,6 +527,11 @@ export default function CreateAlert() {
                 </span>
               )}
             </div>
+            <TestQueryPanel
+              query={query}
+              queryType={queryType}
+              onTestedChange={setQueryTested}
+            />
           </div>
 
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr 1fr', gap: '8px', marginBottom: '12px' }}>
@@ -566,6 +580,24 @@ export default function CreateAlert() {
           {folder.trim() && (
             <div style={{ fontSize: '12px', color: 'var(--text-muted)', marginBottom: '12px' }}>
               Notifications for this alert are managed at the folder level. Channels assigned to folder "{folder.trim()}" will be used.
+            </div>
+          )}
+
+          {skipTestWarning && !queryTested && (
+            <div style={{
+              marginBottom: '12px',
+              padding: '10px 12px',
+              borderRadius: 'var(--radius-sm)',
+              backgroundColor: 'rgba(245, 158, 11, 0.1)',
+              border: '1px solid rgba(245, 158, 11, 0.3)',
+              fontSize: '13px',
+              color: 'var(--warning)',
+              display: 'flex',
+              alignItems: 'center',
+              gap: '8px',
+            }}>
+              <AlertTriangle size={16} style={{ flexShrink: 0 }} />
+              <span>Query has not been tested. Click "Test Query" to validate it, or click Save again to create the rule without testing.</span>
             </div>
           )}
 

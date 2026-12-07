@@ -24,6 +24,9 @@ class Settings(BaseSettings):
     alert_history_retention_days: int = 90
     alert_history_cleanup_action: str = "delete"  # "delete" or "archive"
 
+    # Test query settings
+    query_test_timeout: float = 30.0  # seconds
+
     # Authentication settings
     auth_enabled: bool = True
     auth_admin_username: str = "admin"

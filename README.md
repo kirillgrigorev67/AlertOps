@@ -490,6 +490,7 @@ The backend exposes a REST API at `http://localhost:8000/api/`. All endpoints re
 | `POST` | `/api/rules` | Create a new rule (generates YAML + reloads service) |
 | `PUT` | `/api/rules/{id}` | Update an existing rule |
 | `DELETE` | `/api/rules/{id}` | Delete a rule, its YAML file, and move associated active alerts to history |
+| `POST` | `/api/rules/test-query` | Test a PromQL/LogQL query (admin) — instant query against Prometheus/Loki, returns `{result_count, results (max 10 samples), query_type, execution_time_ms}` or `{error, query_type}`; results cached 10s, 30s timeout (`QUERY_TEST_TIMEOUT` env) |
 
 ### Alert Rule Folders
 
@@ -595,6 +596,7 @@ The backend exposes a REST API at `http://localhost:8000/api/`. All endpoints re
 |--------|----------|-------------|
 | `GET` | `/api/grafana-proxy/solo/{uid}/{slug}` | Proxy for embedded Grafana panels |
 | `POST` | `/api/query-range` | Execute range query (Prometheus/Loki) for charts |
+| `POST` | `/api/rules/test-query` | Test a PromQL/LogQL query (admin) — returns result count + up to 10 samples, cached 10s |
 
 ## Troubleshooting
 

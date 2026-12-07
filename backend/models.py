@@ -129,6 +129,23 @@ class QueryRangeResponse(BaseModel):
     series: List[Dict[str, Any]] = Field(default_factory=list)
 
 
+class TestQueryRequest(BaseModel):
+    query: str
+    query_type: str = "promql"  # promql or logql
+
+
+class TestQueryResponse(BaseModel):
+    result_count: int
+    results: List[Dict[str, Any]] = Field(default_factory=list)
+    query_type: str
+    execution_time_ms: int
+
+
+class TestQueryErrorResponse(BaseModel):
+    error: str
+    query_type: str
+
+
 class User(BaseModel):
     id: str
     username: str

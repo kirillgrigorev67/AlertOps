@@ -27,6 +27,7 @@ import {
 import api from '../api/client'
 import ConfirmModal from '../components/ConfirmModal'
 import ChannelSelectDropdown from '../components/ChannelSelectDropdown'
+import TestQueryPanel from '../components/TestQueryPanel'
 import { useAuth } from '../components/AuthContext'
 
 interface AlertRule {
@@ -98,6 +99,8 @@ export default function AlertRules() {
   const [editFolder, setEditFolder] = useState('')
   const [, setExistingFolders] = useState<string[]>([])
   const [saving, setSaving] = useState(false)
+  const [editQueryTested, setEditQueryTested] = useState(false)
+  const [editSkipTestWarning, setEditSkipTestWarning] = useState(false)
 
   const [folders, setFolders] = useState<FolderInfo[]>([])
   const [selectedFolder, setSelectedFolder] = useState<string | null>(null)
@@ -252,6 +255,8 @@ export default function AlertRules() {
     setEditFolder(rule.folder || '')
     setAiVariants([])
     setAiError('')
+    setEditQueryTested(false)
+    setEditSkipTestWarning(false)
     loadProviders()
     loadFolders()
     loadNotificationChannels()
@@ -266,6 +271,8 @@ export default function AlertRules() {
     setAiError('')
     setSelectedProvider('')
     setEditFolder('')
+    setEditQueryTested(false)
+    setEditSkipTestWarning(false)
   }
 
   const generateVariants = async () => {
@@ -316,6 +323,12 @@ export default function AlertRules() {
 
     if (isNaN(timeoutNum) || timeoutNum < 3) {
       setAiError('Resolve timeout must be at least 3 minutes')
+      return
+    }
+
+    // Validation gate: require query test before saving (with skip option)
+    if (!editQueryTested && !editSkipTestWarning) {
+      setEditSkipTestWarning(true)
       return
     }
 
@@ -1691,6 +1704,12 @@ export default function AlertRules() {
                 />
 
                 <span className="form-hint">PromQL or LogQL expression</span>
+
+                <TestQueryPanel
+                  query={editForm.query || ''}
+                  queryType={editForm.query_type || 'promql'}
+                  onTestedChange={setEditQueryTested}
+                />
               </div>
 
               <div className="form-row-3">
@@ -1923,6 +1942,23 @@ export default function AlertRules() {
               {editFolder && (
                 <div style={{ fontSize: '12px', color: 'var(--text-muted)' }}>
                   Notifications for this rule are managed at the folder level. Channels assigned to folder "{editFolder}" will be used.
+                </div>
+              )}
+
+              {editSkipTestWarning && !editQueryTested && (
+                <div style={{
+                  padding: '10px 12px',
+                  borderRadius: 'var(--radius-sm)',
+                  backgroundColor: 'rgba(245, 158, 11, 0.1)',
+                  border: '1px solid rgba(245, 158, 11, 0.3)',
+                  fontSize: '13px',
+                  color: 'var(--warning)',
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '8px',
+                }}>
+                  <AlertTriangle size={16} style={{ flexShrink: 0 }} />
+                  <span>Query has not been tested. Click "Test Query" to validate it, or click Save again to save without testing.</span>
                 </div>
               )}
 
