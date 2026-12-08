@@ -42,6 +42,7 @@ interface AlertRule {
   folder?: string | null
   resolve_timeout?: number
   channels?: string[]
+  runbook?: string | null
   labels: Record<string, string>
   annotations: Record<string, string>
   created_at: string
@@ -100,6 +101,7 @@ export default function AlertRules() {
   const [, setExistingFolders] = useState<string[]>([])
   const [saving, setSaving] = useState(false)
   const [editQueryTested, setEditQueryTested] = useState(false)
+  const [editRunbook, setEditRunbook] = useState('')
 
   const [folders, setFolders] = useState<FolderInfo[]>([])
   const [selectedFolder, setSelectedFolder] = useState<string | null>(null)
@@ -255,6 +257,7 @@ export default function AlertRules() {
     setAiVariants([])
     setAiError('')
     setEditQueryTested(false)
+    setEditRunbook(rule.runbook || '')
     loadProviders()
     loadFolders()
     loadNotificationChannels()
@@ -270,6 +273,7 @@ export default function AlertRules() {
     setSelectedProvider('')
     setEditFolder('')
     setEditQueryTested(false)
+    setEditRunbook('')
   }
 
   const generateVariants = async () => {
@@ -329,6 +333,7 @@ export default function AlertRules() {
       const updated = await api.put<AlertRule>(`/rules/${editingRule.id}`, {
         ...editForm,
         folder: editFolder.trim() || null,
+        runbook: editRunbook.trim() || null,
         resolve_timeout: timeoutNum,
       })
 
@@ -1678,6 +1683,21 @@ export default function AlertRules() {
                   }
                   placeholder="What does this alert monitor?"
                 />
+              </div>
+
+              <div className="form-group">
+                <label className="form-label">Runbook</label>
+
+                <textarea
+                  className="form-control"
+                  rows={3}
+                  value={editRunbook}
+                  onChange={(event: { target: { value: string } }) => setEditRunbook(event.target.value)}
+                  placeholder={'URL (https://runbooks.example.com/high-cpu) or Markdown text'}
+                  style={{ fontFamily: 'monospace', fontSize: '13px' }}
+                />
+
+                <span className="form-hint">Optional. Shown on alerts alongside the AI diagnosis.</span>
               </div>
 
               <div className="form-group">

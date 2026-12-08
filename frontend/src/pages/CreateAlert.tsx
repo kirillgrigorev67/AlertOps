@@ -54,6 +54,7 @@ export default function CreateAlert() {
   const [severity, setSeverity] = useState('warning')
   const [resolveTimeout, setResolveTimeout] = useState('5m')
   const [folder, setFolder] = useState('')
+  const [runbook, setRunbook] = useState('')
   const [existingFolders, setExistingFolders] = useState<FolderInfo[]>([])
   const [variants, setVariants] = useState<AlertVariant[]>([])
   const [generating, setGenerating] = useState(false)
@@ -169,6 +170,7 @@ export default function CreateAlert() {
         duration,
         severity,
         folder: folder.trim() || null,
+        runbook: runbook.trim() || null,
         resolve_timeout: parseInt(resolveTimeout) || 5,
         labels: {},
         annotations: {
@@ -585,6 +587,25 @@ export default function CreateAlert() {
 
           <div style={{ marginBottom: '12px', fontSize: '12px', color: 'var(--text-muted)' }}>
             Resolve timeout: delay before closing the alert after metric recovery. Prevents flapping.
+          </div>
+
+          <div style={{ marginBottom: '12px' }}>
+            <label style={{ display: 'block', marginBottom: '4px', fontSize: '14px' }}>Runbook</label>
+            <textarea
+              value={runbook}
+              onChange={e => setRunbook(e.target.value)}
+              rows={3}
+              placeholder={'URL (https://runbooks.example.com/high-cpu) or Markdown text'}
+              style={{
+                width: '100%',
+                resize: 'vertical',
+                fontFamily: 'monospace',
+                fontSize: '12px',
+              }}
+            />
+            <div style={{ marginTop: '4px', fontSize: '12px', color: 'var(--text-muted)' }}>
+              Optional. Shown on alerts alongside the AI diagnosis.
+            </div>
           </div>
 
           {folder.trim() && (

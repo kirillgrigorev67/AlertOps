@@ -29,6 +29,7 @@ from models import (
     TestQueryRequest,
     TestQueryResponse,
     TestQueryErrorResponse,
+    RunbookUpdate,
     RuleHealthDetail,
     RuleHealthItem,
     RuleStats,
@@ -249,6 +250,7 @@ async def _send_notifications(alert_id: str, alert_data: Dict[str, Any]):
             "starts_at": alert_data.get("starts_at"),
             "ends_at": alert_data.get("ends_at"),
             "diagnosis": alert_data.get("diagnosis"),
+            "runbook": alert_data.get("runbook"),
             "generator_url": alert_data.get("generator_url"),
             "fingerprint": alert_data.get("fingerprint"),
         }
@@ -1393,6 +1395,31 @@ async def update_rule(rule_id: str, rule: AlertRule, request: Request = None):
     return rule
 
 
+@api_router.get("/rules/{rule_id}/runbook")
+async def get_rule_runbook(rule_id: str, request: Request = None):
+    """Get the runbook for a rule (Markdown text or URL)."""
+    rule = storage.get("rules", rule_id)
+    if not rule:
+        raise HTTPException(status_code=404, detail="Rule not found")
+    auth_module.require_folder_access(request, rule.get("folder"))
+    return {"rule_id": rule_id, "runbook": rule.get("runbook")}
+
+
+@api_router.put("/rules/{rule_id}/runbook")
+async def update_rule_runbook(rule_id: str, body: RunbookUpdate, request: Request = None):
+    """Save or update the runbook for a rule. Empty/null removes it."""
+    existing = storage.get("rules", rule_id)
+    if not existing:
+        raise HTTPException(status_code=404, detail="Rule not found")
+    auth_module.require_folder_access(request, existing.get("folder"))
+
+    runbook = (body.runbook or "").strip() or None
+    existing["runbook"] = runbook
+    existing["updated_at"] = utc_now_iso()
+    storage.save("rules", rule_id, existing)
+    return {"rule_id": rule_id, "runbook": runbook}
+
+
 # Rule Health Dashboard
 @api_router.get("/rules/stats", response_model=RuleStats)
 async def get_rules_stats(request: Request = None):
@@ -1758,14 +1785,16 @@ async def receive_alert_webhook(
             else:
                 # Create new active alert
                 alert_id = str(uuid.uuid4())
-                # Try to find matching rule to get resolve_timeout and folder
+                # Try to find matching rule to get resolve_timeout, folder, and runbook
                 resolve_timeout = 5  # default
                 folder = None
+                runbook = None
                 rules = storage.list("rules")
                 for rule in rules:
                     if rule.get("name") == alertname:
                         resolve_timeout = rule.get("resolve_timeout", 5)
                         folder = rule.get("folder")
+                        runbook = rule.get("runbook")
                         break
                 
                 alert = {
@@ -1789,6 +1818,7 @@ async def receive_alert_webhook(
                     "resolve_timeout": resolve_timeout,
                     "resolve_at": None,
                     "folder": folder,
+                    "runbook": runbook,
                 }
                 storage.save("alerts/active", alert_id, alert)
                 # Run diagnosis first, then send notification with diagnosis

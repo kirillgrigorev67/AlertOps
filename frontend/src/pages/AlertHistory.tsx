@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react'
 import { History, Search, AlertCircle, Trash2, Folder, VolumeX, ThumbsUp, ThumbsDown } from 'lucide-react'
 import api from '../api/client'
 import ConfirmModal from '../components/ConfirmModal'
+import RunbookSection from '../components/RunbookSection'
 import { useAuth } from '../components/AuthContext'
 
 interface Alert {
@@ -15,6 +16,7 @@ interface Alert {
   ends_at: string | null
   diagnosis: string | null
   folder?: string | null
+  runbook?: string | null
   resolution_reason?: string | null
   silenced_by?: string | null
   silenced_at?: string | null
@@ -392,6 +394,8 @@ export default function AlertHistory() {
               <p style={{ fontSize: '13px', lineHeight: '1.5' }}>{selectedAlert.diagnosis}</p>
             </div>
           ) : null}
+
+          {selectedAlert.runbook && <RunbookSection runbook={selectedAlert.runbook} />}
         </div>
       ) : (
         <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>

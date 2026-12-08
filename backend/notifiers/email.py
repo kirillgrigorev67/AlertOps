@@ -44,6 +44,7 @@ class EmailNotifier(BaseNotifier):
         alertname = alert.get("alertname", "Unknown Alert")
         description = alert.get("description") or ""
         diagnosis = alert.get("diagnosis") or ""
+        runbook = (alert.get("runbook") or "").strip()
         starts_at = alert.get("starts_at", "")
         ends_at = alert.get("ends_at", "")
         labels = alert.get("labels", {})
@@ -77,6 +78,15 @@ class EmailNotifier(BaseNotifier):
             html_parts.append(f'<p style="font-size: 13px; color: #c7d2fe; line-height: 1.6; margin: 0;">{diagnosis}</p>')
             html_parts.append("</div>")
 
+        if runbook:
+            html_parts.append('<div style="background: rgba(34,197,94,0.08); border-left: 3px solid #22c55e; padding: 12px; border-radius: 6px; margin: 16px 0;">')
+            html_parts.append('<p style="font-size: 12px; font-weight: 600; color: #4ade80; margin: 0 0 4px;">Runbook</p>')
+            if runbook.lower().startswith(("http://", "https://")):
+                html_parts.append(f'<p style="font-size: 13px; margin: 0;"><a href="{runbook}" style="color: #818cf8;">View Runbook</a></p>')
+            else:
+                html_parts.append(f'<p style="font-size: 13px; color: #86efac; line-height: 1.6; margin: 0; white-space: pre-wrap;">{runbook}</p>')
+            html_parts.append("</div>")
+
         if labels:
             html_parts.append('<div style="margin: 16px 0;"><p style="font-size: 11px; color: #94a3b8; text-transform: uppercase; margin: 0 0 6px;">Labels</p><div style="display: flex; flex-wrap: wrap; gap: 6px;">')
             for k, v in list(labels.items())[:15]:
@@ -95,6 +105,8 @@ class EmailNotifier(BaseNotifier):
             text_lines.extend(["", "Description:", description])
         if diagnosis:
             text_lines.extend(["", "AI Diagnosis:", diagnosis])
+        if runbook:
+            text_lines.extend(["", "Runbook:", runbook])
         if labels:
             text_lines.append("")
             text_lines.append("Labels:")

@@ -51,6 +51,13 @@ class DiscordNotifier(BaseNotifier):
         if diagnosis:
             fields.append({"name": "AI Diagnosis", "value": diagnosis, "inline": False})
 
+        runbook = (alert.get("runbook") or "").strip()
+        if runbook:
+            if runbook.lower().startswith(("http://", "https://")):
+                fields.append({"name": "Runbook", "value": f"[View Runbook]({runbook})", "inline": False})
+            else:
+                fields.append({"name": "Runbook", "value": runbook[:1024], "inline": False})
+
         footer_text = f"AlertOps | Started: {alert.get('starts_at', '')}"
         if status == "resolved" and alert.get("ends_at"):
             footer_text += f" | Resolved: {alert.get('ends_at')}"

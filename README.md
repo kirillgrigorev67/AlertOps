@@ -491,6 +491,8 @@ The backend exposes a REST API at `http://localhost:8000/api/`. All endpoints re
 | `PUT` | `/api/rules/{id}` | Update an existing rule |
 | `DELETE` | `/api/rules/{id}` | Delete a rule, its YAML file, and move associated active alerts to history |
 | `POST` | `/api/rules/test-query` | Test a PromQL/LogQL query (admin) — instant query against Prometheus/Loki, returns `{result_count, results (max 10 samples), query_type, execution_time_ms}` or `{error, query_type}`; results cached 10s, 30s timeout (`QUERY_TEST_TIMEOUT` env) |
+| `GET` | `/api/rules/{id}/runbook` | Get a rule's runbook (Markdown text or URL) |
+| `PUT` | `/api/rules/{id}/runbook` | Save/update a rule's runbook (`{"runbook": "markdown or url"}`; empty removes it) |
 
 ### Alert Rule Folders
 

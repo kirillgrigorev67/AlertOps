@@ -42,6 +42,7 @@ class WebhookNotifier(BaseNotifier):
             "starts_at": alert.get("starts_at"),
             "ends_at": alert.get("ends_at"),
             "diagnosis": alert.get("diagnosis"),
+            "runbook": alert.get("runbook"),
             "generator_url": alert.get("generator_url"),
             "fingerprint": alert.get("fingerprint"),
             "formatted_message": self._format_message(alert),
@@ -144,6 +145,20 @@ class WebhookNotifier(BaseNotifier):
             lines.append('      </div>')
             diagnosis = alert["diagnosis"].replace("<", "<").replace(">", ">")
             lines.append(f'      <div style="font-size: 12px; color: #c7d2fe; line-height: 1.6; white-space: pre-wrap;">{diagnosis}</div>')
+            lines.append('    </div>')
+
+        # Runbook
+        runbook = (alert.get("runbook") or "").strip()
+        if runbook:
+            lines.append('    <div style="background: rgba(34, 197, 94, 0.08); border: 1px solid rgba(34, 197, 94, 0.2); border-radius: 6px; padding: 12px; margin-bottom: 16px;">')
+            lines.append('      <div style="display: flex; align-items: center; gap: 6px; margin-bottom: 8px;">')
+            lines.append('        <span style="font-size: 14px;">📖</span>')
+            lines.append('        <span style="font-size: 12px; font-weight: 600; color: #4ade80;">Runbook</span>')
+            lines.append('      </div>')
+            if runbook.lower().startswith(("http://", "https://")):
+                lines.append(f'      <a href="{runbook}" target="_blank" style="font-size: 12px; color: #818cf8; text-decoration: none;">View Runbook ↗</a>')
+            else:
+                lines.append(f'      <div style="font-size: 12px; color: #86efac; line-height: 1.6; white-space: pre-wrap;">{runbook}</div>')
             lines.append('    </div>')
 
         # Labels

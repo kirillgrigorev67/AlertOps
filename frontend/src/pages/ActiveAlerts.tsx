@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react'
 import { Bell, CheckCircle, Loader, AlertCircle, Database, Search, ThumbsUp, ThumbsDown } from 'lucide-react'
 import api from '../api/client'
+import RunbookSection from '../components/RunbookSection'
 
 interface Alert {
   id: string
@@ -15,6 +16,7 @@ interface Alert {
   diagnosis_status: string
   diagnosis_cached: boolean
   read: boolean
+  runbook?: string | null
 }
 
 interface FeedbackState {
@@ -330,6 +332,8 @@ export default function ActiveAlerts() {
                   Diagnosis unavailable
                 </div>
               ) : null}
+
+              {alert.runbook && <RunbookSection runbook={alert.runbook} />}
             </div>
           ))}
         </div>

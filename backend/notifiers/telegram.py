@@ -117,6 +117,16 @@ class TelegramNotifier(BaseNotifier):
             diagnosis = html.escape(alert["diagnosis"])
             lines.append(f'<pre>{diagnosis}</pre>')
 
+        # Runbook
+        runbook = (alert.get("runbook") or "").strip()
+        if runbook:
+            lines.append(f'')
+            lines.append(f'📖 <b>Runbook</b>')
+            if runbook.lower().startswith(("http://", "https://")):
+                lines.append(f'<a href="{html.escape(runbook)}">View Runbook</a>')
+            else:
+                lines.append(f'<pre>{html.escape(runbook)}</pre>')
+
         # Labels
         labels = alert.get("labels", {})
         if labels:
