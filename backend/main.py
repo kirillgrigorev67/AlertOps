@@ -253,6 +253,7 @@ async def _send_notifications(alert_id: str, alert_data: Dict[str, Any]):
             "runbook": alert_data.get("runbook"),
             "generator_url": alert_data.get("generator_url"),
             "fingerprint": alert_data.get("fingerprint"),
+            "alert_url": f"{settings.ui_public_url.rstrip('/')}/alerts/{alert_id}",
         }
         
         # Send to each channel

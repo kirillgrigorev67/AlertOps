@@ -93,6 +93,11 @@ class EmailNotifier(BaseNotifier):
                 html_parts.append(f'<span style="background: #1e293b; color: #94a3b8; padding: 2px 8px; border-radius: 4px; font-size: 11px; border: 1px solid #334155;"><span style="color: #64748b;">{k}:</span> {v}</span>')
             html_parts.append("</div></div>")
 
+        # Deep link to the alert detail page in the AlertOps UI
+        alert_url = (alert.get("alert_url") or "").strip()
+        if alert_url:
+            html_parts.append(f'<p style="margin: 16px 0 0;"><a href="{alert_url}" style="display: inline-block; font-size: 13px; font-weight: 600; color: #818cf8; text-decoration: none; background: rgba(99,102,241,0.1); border: 1px solid rgba(99,102,241,0.3); padding: 8px 14px; border-radius: 6px;">📋 Open in AlertOps</a></p>')
+
         html_parts.append("</div>")
         html_parts.append('<div style="background: #1e293b; padding: 12px 20px; border-top: 1px solid #334155; font-size: 12px; color: #64748b;">')
         html_parts.append(f'<span>Started: {starts_at}</span>')
@@ -112,6 +117,9 @@ class EmailNotifier(BaseNotifier):
             text_lines.append("Labels:")
             for k, v in labels.items():
                 text_lines.append("  " + k + ": " + str(v))
+        alert_url = (alert.get("alert_url") or "").strip()
+        if alert_url:
+            text_lines.extend(["", "Open in AlertOps:", alert_url])
         text_lines.extend(["-" * 40, "Started: " + starts_at])
         if status == "resolved" and ends_at:
             text_lines.append("Resolved: " + ends_at)

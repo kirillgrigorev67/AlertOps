@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useNavigate, useSearchParams } from 'react-router-dom'
 import { Zap, Loader, X, AlertTriangle } from 'lucide-react'
 import { useAuth } from '../components/AuthContext'
 
@@ -11,6 +11,11 @@ export default function Login() {
   const [loading, setLoading] = useState(false)
   const { login, authEnabled } = useAuth()
   const navigate = useNavigate()
+  const [searchParams] = useSearchParams()
+
+  // Where to go after login: ?next=/alerts/{id} (deep link) or the default home
+  const nextPath = searchParams.get('next')
+  const redirectTo = nextPath && nextPath.startsWith('/') ? nextPath : '/'
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -25,7 +30,7 @@ export default function Login() {
     
     try {
       await login(username, password)
-      navigate('/')
+      navigate(redirectTo, { replace: true })
     } catch (err: any) {
       setError(err.message || 'Login failed. Check your username and password.')
       setShowErrorModal(true)
@@ -36,7 +41,7 @@ export default function Login() {
 
   // If auth is disabled, redirect to main app
   if (!authEnabled && !loading) {
-    navigate('/')
+    navigate(redirectTo, { replace: true })
     return null
   }
 

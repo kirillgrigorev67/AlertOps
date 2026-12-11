@@ -58,19 +58,31 @@ class DiscordNotifier(BaseNotifier):
             else:
                 fields.append({"name": "Runbook", "value": runbook[:1024], "inline": False})
 
+        # Deep link to the alert detail page in the AlertOps UI
+        alert_url = (alert.get("alert_url") or "").strip()
+        if alert_url:
+            fields.append({"name": "📋 Open in AlertOps", "value": f"[Open alert details]({alert_url})", "inline": False})
+
         footer_text = f"AlertOps | Started: {alert.get('starts_at', '')}"
         if status == "resolved" and alert.get("ends_at"):
             footer_text += f" | Resolved: {alert.get('ends_at')}"
 
+        embed: Dict[str, Any] = {
+            "title": title,
+            "description": description[:4000] or None,
+            "color": color,
+            "fields": fields,
+            "footer": {"text": footer_text},
+            "timestamp": alert.get("starts_at"),
+        }
+
+        # Deep link to the alert detail page in the AlertOps UI
+        alert_url = (alert.get("alert_url") or "").strip()
+        if alert_url:
+            embed["url"] = alert_url
+
         payload = {
-            "embeds": [{
-                "title": title,
-                "description": description[:4000] or None,
-                "color": color,
-                "fields": fields,
-                "footer": {"text": footer_text},
-                "timestamp": alert.get("starts_at"),
-            }],
+            "embeds": [embed],
         }
 
         max_retries = 3

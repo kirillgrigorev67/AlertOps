@@ -3,6 +3,7 @@ import { useAuth } from './components/AuthContext'
 import Layout from './components/Layout'
 import Dashboards from './pages/Dashboards'
 import ActiveAlerts from './pages/ActiveAlerts'
+import AlertDetail from './pages/AlertDetail'
 import AlertRules from './pages/AlertRules'
 import AlertHistory from './pages/AlertHistory'
 import CreateAlert from './pages/CreateAlert'
@@ -35,6 +36,7 @@ function App() {
         <Route path="/dashboards" element={<Dashboards />} />
         <Route path="/create-alert" element={<CreateAlert />} />
         <Route path="/alerts" element={<ActiveAlerts />} />
+        <Route path="/alerts/:id" element={<AlertDetail />} />
         <Route path="/rules" element={<AlertRules />} />
         <Route path="/history" element={<AlertHistory />} />
         <Route path="/providers" element={isAdmin ? <Providers /> : <Navigate to="/" replace />} />

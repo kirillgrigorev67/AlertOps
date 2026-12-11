@@ -395,6 +395,20 @@ Notification channels are managed exclusively at the folder level. When an alert
 3. Test the channel with a test alert
 4. Assign channels to a folder via the folder's "Channels" button in **Alert Rules**
 
+#### Deep Links to Alert Detail Page
+
+Every notification (Telegram, Discord, Webhook, Email) includes a **"Open in AlertOps"** link that points to the alert's detail page at `/alerts/{id}`. The detail page shows the full alert context: name, severity, status, description, labels, AI Diagnosis, Runbook, and the start/resolution timeline.
+
+- **Auth-aware**: if you're not logged in, the link redirects to the login page and returns you to the alert after signing in.
+- **Configurable base URL**: set `UI_PUBLIC_URL` to the public URL of your AlertOps UI (default `http://localhost:8080`). This is the URL that appears in notifications.
+- **Webhook payload**: the JSON payload includes an `alert_url` field with the same link.
+
+```env
+UI_PUBLIC_URL=https://alertops.example.com
+```
+
+> **⚠️ Telegram & `localhost`:** Telegram does **not** create clickable links for `localhost` (or `127.0.0.1` in some cases). If `UI_PUBLIC_URL` is set to `http://localhost:8080`, the "Open in AlertOps" text will appear in Telegram messages but **will not be clickable**. To get a working clickable link in Telegram, set `UI_PUBLIC_URL` to a URL that is reachable from the device you read Telegram on — a real domain (e.g. `https://alertops.example.com`) or your machine's LAN IP (e.g. `http://192.168.0.249:8080`). Discord, Webhook, and Email links are unaffected and work with `localhost` as long as you open them on the same machine.
+
 ### 6. Status Page (Public Monitoring Dashboard)
 
 AlertOps includes a public, read-only status page that shows the current health of all services without requiring authentication.

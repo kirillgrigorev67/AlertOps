@@ -135,6 +135,12 @@ class TelegramNotifier(BaseNotifier):
             for k, v in labels.items():
                 lines.append(f'  • <code>{k}</code>: {v}')
 
+        # Deep link to the alert detail page in the AlertOps UI
+        alert_url = (alert.get("alert_url") or "").strip()
+        if alert_url:
+            lines.append(f'')
+            lines.append(f'📋 <a href="{html.escape(alert_url)}">Open in AlertOps</a>')
+
         # Footer with timestamps
         lines.append(f'')
         lines.append(f'<code>{"─" * 40}</code>')

@@ -8,6 +8,7 @@ class Settings(BaseSettings):
     alertmanager_url: str = "http://alertmanager:9093"
     grafana_url: str = "http://grafana:3000"
     grafana_public_url: str = "http://localhost:3000"
+    ui_public_url: str = "http://localhost:8080"  # public base URL of the AlertOps UI (for deep links in notifications)
     grafana_api_key: str = ""
     grafana_user: str = "admin"
     grafana_password: str = "admin"

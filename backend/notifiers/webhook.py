@@ -45,6 +45,7 @@ class WebhookNotifier(BaseNotifier):
             "runbook": alert.get("runbook"),
             "generator_url": alert.get("generator_url"),
             "fingerprint": alert.get("fingerprint"),
+            "alert_url": alert.get("alert_url"),
             "formatted_message": self._format_message(alert),
         }
 
@@ -170,6 +171,13 @@ class WebhookNotifier(BaseNotifier):
             for k, v in labels.items():
                 lines.append(f'        <span style="background: #1e293b; color: #94a3b8; padding: 3px 8px; border-radius: 4px; font-size: 11px; border: 1px solid #334155;"><span style="color: #64748b;">{k}:</span> {v}</span>')
             lines.append('      </div>')
+            lines.append('    </div>')
+
+        # Deep link to the alert detail page in the AlertOps UI
+        alert_url = (alert.get("alert_url") or "").strip()
+        if alert_url:
+            lines.append('    <div style="margin-top: 4px;">')
+            lines.append(f'      <a href="{alert_url}" target="_blank" style="display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 600; color: #818cf8; text-decoration: none; background: rgba(99, 102, 241, 0.1); border: 1px solid rgba(99, 102, 241, 0.3); padding: 6px 12px; border-radius: 6px;">📋 Open in AlertOps ↗</a>')
             lines.append('    </div>')
 
         lines.append('  </div>')

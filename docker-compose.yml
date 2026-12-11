@@ -121,6 +121,7 @@ services:
       - ALERTMANAGER_URL=http://alertmanager:9093
       - GRAFANA_URL=http://grafana:3000
       - GRAFANA_API_KEY=${GRAFANA_API_KEY:-}
+      - UI_PUBLIC_URL=${UI_PUBLIC_URL:-http://localhost:8080}
       - DATA_DIR=/app/data
       - LLM_PROVIDER=${LLM_PROVIDER:-deepseek}
       - LLM_API_KEY=${LLM_API_KEY:-}
